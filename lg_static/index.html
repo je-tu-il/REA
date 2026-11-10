@@ -1,0 +1,468 @@
+<!DOCTYPE html>
+<html lang="fr" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>LG Climate Dashboard</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            lg: {
+              50: '#fff1f2',
+              500: '#e6004c',
+              600: '#c50041',
+              700: '#a50034',
+              900: '#4c0519',
+            }
+          }
+        }
+      }
+    }
+  </script>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen font-sans antialiased selection:bg-rose-500 selection:text-white">
+
+  <!-- Header -->
+  <header class="border-b border-slate-800/80 bg-slate-900/60 backdrop-blur-md sticky top-0 z-40">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+      <div class="flex items-center space-x-3">
+        <div class="w-10 h-10 rounded-xl bg-rose-500/10 border border-rose-500/30 flex items-center justify-center text-rose-400 shadow-lg shadow-rose-500/10">
+          <i class="fa-solid fa-fan text-lg"></i>
+        </div>
+        <div>
+          <h1 class="text-lg font-bold tracking-tight text-white flex items-center gap-2">
+            LG Climate
+            <span class="text-xs font-semibold px-2 py-0.5 rounded-full bg-rose-500/10 text-rose-400 border border-rose-500/20">ThinQ</span>
+          </h1>
+          <p class="text-xs text-slate-400">Contrôle direct Web & Multi-Split</p>
+        </div>
+      </div>
+
+      <!-- Actions -->
+      <div class="flex items-center space-x-3">
+        <!-- Status Badge -->
+        <div id="statusBadge" class="flex items-center space-x-2 px-3 py-1.5 rounded-lg bg-slate-800/80 border border-slate-700 text-xs">
+          <span id="statusDot" class="w-2 h-2 rounded-full bg-amber-400"></span>
+          <span id="statusText" class="text-slate-300 font-medium">Chargement...</span>
+        </div>
+
+        <!-- All Off -->
+        <button onclick="turnAllOff()" class="px-3 py-1.5 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-xs font-medium text-rose-400 transition flex items-center gap-1.5">
+          <i class="fa-solid fa-power-off"></i>
+          <span class="hidden sm:inline">Tout éteindre</span>
+        </button>
+
+        <!-- Login / Account Button -->
+        <button onclick="openLoginModal()" id="btnLogin" class="px-3.5 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-white font-medium text-xs transition shadow-lg shadow-rose-600/20 flex items-center gap-1.5">
+          <i class="fa-solid fa-user"></i>
+          <span id="btnLoginText">Connexion LG</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Container -->
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
+
+    <!-- Not connected banner -->
+    <div id="demoNoticeBanner" class="hidden rounded-2xl bg-rose-950/30 border border-rose-500/30 p-5 backdrop-blur-sm shadow-xl">
+      <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+        <div class="flex items-center space-x-3.5">
+          <div class="w-10 h-10 rounded-xl bg-rose-500/20 border border-rose-500/30 flex items-center justify-center text-rose-400 shrink-0">
+            <i class="fa-solid fa-circle-info text-lg"></i>
+          </div>
+          <div>
+            <h3 class="text-sm font-semibold text-rose-200">Mode Démonstration Actif</h3>
+            <p class="text-xs text-rose-300/80 mt-0.5">
+              Connectez votre compte LG ThinQ pour synchroniser et piloter vos vraies climatisations directement depuis cette page.
+            </p>
+          </div>
+        </div>
+        <button onclick="openLoginModal()" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-bold text-xs transition shadow-lg shadow-rose-600/20 flex items-center gap-2 shrink-0">
+          <i class="fa-solid fa-arrow-right-to-bracket"></i>
+          Connexion Compte LG
+        </button>
+      </div>
+    </div>
+
+    <!-- Section Title -->
+    <div class="flex items-center justify-between pt-1">
+      <div>
+        <h2 class="text-xl font-bold tracking-tight text-white">Vos Climatiseurs LG</h2>
+        <p class="text-xs text-slate-400">Températures, modes et puissances en direct</p>
+      </div>
+      <button onclick="loadDevices()" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-medium text-slate-300 transition flex items-center gap-1.5">
+        <i class="fa-solid fa-rotate text-slate-400" id="refreshIcon"></i>
+        <span>Actualiser</span>
+      </button>
+    </div>
+
+    <!-- Units Grid -->
+    <div id="unitsGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+      <div class="col-span-full py-16 text-center text-slate-500">
+        <i class="fa-solid fa-circle-notch fa-spin text-3xl mb-3 text-rose-500"></i>
+        <p class="text-sm">Chargement des unités...</p>
+      </div>
+    </div>
+
+  </main>
+
+  <!-- Login Modal -->
+  <div id="loginModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm">
+    <div class="bg-slate-900 border border-slate-800 rounded-3xl max-w-lg w-full p-6 space-y-6 shadow-2xl relative">
+      <button onclick="closeLoginModal()" class="absolute top-5 right-5 text-slate-400 hover:text-white">
+        <i class="fa-solid fa-xmark text-lg"></i>
+      </button>
+
+      <div class="flex items-center space-x-3">
+        <div class="w-10 h-10 rounded-xl bg-rose-500/10 border border-rose-500/30 flex items-center justify-center text-rose-400">
+          <i class="fa-solid fa-key text-lg"></i>
+        </div>
+        <div>
+          <h3 class="text-base font-bold text-white">Connexion LG ThinQ</h3>
+          <p class="text-xs text-slate-400">Zéro portail développeur requis</p>
+        </div>
+      </div>
+
+      <div class="space-y-4 text-xs text-slate-300">
+        <div class="p-4 rounded-2xl bg-slate-800/40 border border-slate-700/50 space-y-3">
+          <p class="font-semibold text-slate-200">Comment se connecter en 2 clics :</p>
+          <ol class="list-decimal list-inside space-y-2 text-slate-400">
+            <li>
+              Cliquez ci-dessous pour ouvrir la page officielle de connexion LG :
+              <div class="mt-2">
+                <a id="btnLgExternal" href="#" target="_blank" class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-bold transition shadow-lg shadow-rose-600/20">
+                  <i class="fa-solid fa-arrow-up-right-from-square"></i>
+                  Ouvrir la page de connexion LG
+                </a>
+              </div>
+            </li>
+            <li>Connectez-vous avec vos identifiants LG habituels.</li>
+            <li>Une fois connecté, copiez l'URL de la page finale et collez-la dans le champ ci-dessous.</li>
+          </ol>
+        </div>
+
+        <div>
+          <label class="block text-slate-300 font-medium mb-1">URL de redirection (ou jeton)</label>
+          <input type="text" id="callbackInput" placeholder="https://fr.lgeapi.com/...?access_token=..." class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-slate-100 focus:outline-none focus:border-rose-500 text-xs font-mono">
+        </div>
+      </div>
+
+      <div class="flex items-center justify-between pt-2">
+        <button id="btnLogoutModal" onclick="logout()" class="hidden text-xs text-rose-400 hover:underline">Déconnexion</button>
+        <div class="flex space-x-2 ml-auto">
+          <button onclick="closeLoginModal()" class="px-4 py-2 rounded-xl bg-slate-800 text-slate-300 text-xs hover:bg-slate-700 transition">Annuler</button>
+          <button onclick="submitCallback()" id="btnSubmitAuth" class="px-5 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-bold text-xs transition shadow-lg shadow-rose-600/20 flex items-center gap-2">
+            <span>Valider la connexion</span>
+            <i class="fa-solid fa-arrow-right"></i>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let state = {
+      authenticated: false,
+      loginUrl: "",
+      devices: []
+    };
+
+    async function init() {
+      await checkStatus();
+      await loadDevices();
+    }
+
+    async function checkStatus() {
+      try {
+        const res = await fetch('/api/status');
+        const data = await res.json();
+        state.authenticated = data.authenticated;
+        state.loginUrl = data.login_url;
+
+        const dot = document.getElementById('statusDot');
+        const text = document.getElementById('statusText');
+        const btnLoginText = document.getElementById('btnLoginText');
+        const btnLgExternal = document.getElementById('btnLgExternal');
+        const btnLogoutModal = document.getElementById('btnLogoutModal');
+
+        btnLgExternal.href = state.loginUrl;
+
+        if (state.authenticated) {
+          dot.className = "w-2 h-2 rounded-full bg-emerald-400";
+          text.innerText = "Compte LG Connecté";
+          btnLoginText.innerText = "Mon Compte";
+          btnLogoutModal.classList.remove('hidden');
+          document.getElementById('demoNoticeBanner').classList.add('hidden');
+        } else {
+          dot.className = "w-2 h-2 rounded-full bg-amber-400";
+          text.innerText = "Mode Démo";
+          btnLoginText.innerText = "Connexion LG";
+          btnLogoutModal.classList.add('hidden');
+          document.getElementById('demoNoticeBanner').classList.remove('hidden');
+        }
+      } catch (e) {
+        console.error("Erreur status:", e);
+      }
+    }
+
+    async function loadDevices() {
+      const icon = document.getElementById('refreshIcon');
+      icon.classList.add('fa-spin');
+      try {
+        const res = await fetch('/api/devices');
+        const data = await res.json();
+        state.devices = data.devices || [];
+        renderDevices();
+      } catch (e) {
+        console.error("Erreur devices:", e);
+      } finally {
+        icon.classList.remove('fa-spin');
+      }
+    }
+
+    function renderDevices() {
+      const grid = document.getElementById('unitsGrid');
+      if (!state.devices || state.devices.length === 0) {
+        grid.innerHTML = `<div class="col-span-full py-12 text-center text-slate-500">Aucun appareil trouvé.</div>`;
+        return;
+      }
+
+      grid.innerHTML = state.devices.map(dev => {
+        const isOn = dev.is_on;
+        const currentTemp = dev.current_temp !== undefined ? `${dev.current_temp}°C` : '--';
+        const targetTemp = dev.target_temp || 21;
+        const mode = (dev.mode || 'COOL').toUpperCase();
+        const fan = (dev.fan_speed || 'AUTO').toUpperCase();
+
+        return `
+          <div class="rounded-3xl p-6 transition-all duration-300 flex flex-col justify-between relative overflow-hidden ${
+            isOn 
+              ? 'bg-slate-900 border-2 border-rose-500/50 shadow-2xl shadow-rose-500/10' 
+              : 'bg-slate-900/80 border border-slate-800 hover:border-slate-700'
+          }">
+            
+            <!-- Card Header -->
+            <div>
+              <div class="flex items-start justify-between">
+                <div>
+                  <h3 class="text-base font-bold text-white tracking-tight flex items-center gap-2">
+                    ${dev.name}
+                  </h3>
+                  <div class="flex items-center space-x-2 text-[11px] text-slate-400 mt-0.5 font-mono">
+                    <span>${dev.model || 'Inverter'}</span>
+                    <span>•</span>
+                    <span class="text-emerald-400 font-medium">Wi-Fi Connecté</span>
+                  </div>
+                </div>
+
+                <!-- Power Toggle Button -->
+                <button onclick="togglePower('${dev.id}', ${!isOn})" 
+                  class="w-11 h-11 rounded-2xl flex items-center justify-center transition-all ${
+                    isOn 
+                      ? 'bg-rose-600 text-white shadow-lg shadow-rose-600/30 scale-105' 
+                      : 'bg-slate-800 text-slate-400 hover:bg-slate-700 hover:text-white'
+                  }" title="Marche / Arrêt">
+                  <i class="fa-solid fa-power-off text-base"></i>
+                </button>
+              </div>
+
+              <!-- Temperature Display -->
+              <div class="my-6 flex items-baseline justify-between">
+                <div>
+                  <span class="text-4xl font-extrabold tracking-tight ${isOn ? 'text-white' : 'text-slate-400'}">
+                    ${currentTemp}
+                  </span>
+                  <div class="text-[11px] text-slate-400 font-medium mt-0.5">Température ambiante</div>
+                </div>
+
+                <div class="flex items-center space-x-2 bg-slate-950/60 p-1.5 rounded-2xl border border-slate-800">
+                  <button onclick="adjustTemp('${dev.id}', ${targetTemp - 1})" 
+                    class="w-8 h-8 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 flex items-center justify-center text-xs transition">
+                    <i class="fa-solid fa-minus"></i>
+                  </button>
+                  <span class="text-sm font-bold text-rose-400 px-2 font-mono">${targetTemp}°C</span>
+                  <button onclick="adjustTemp('${dev.id}', ${targetTemp + 1})" 
+                    class="w-8 h-8 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 flex items-center justify-center text-xs transition">
+                    <i class="fa-solid fa-plus"></i>
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Controls (Modes & Fan) -->
+            <div class="space-y-4 pt-4 border-t border-slate-800/80">
+              <!-- Modes Grid -->
+              <div class="grid grid-cols-5 gap-1.5 text-center">
+                <button onclick="setMode('${dev.id}', 'COOL')" 
+                  class="py-2 rounded-xl text-xs transition flex flex-col items-center gap-1 ${mode === 'COOL' ? 'bg-cyan-500/20 text-cyan-400 border border-cyan-500/40 font-semibold' : 'bg-slate-800/60 text-slate-400 hover:bg-slate-800'}">
+                  <i class="fa-solid fa-snowflake"></i>
+                  <span class="text-[9px]">Froid</span>
+                </button>
+                <button onclick="setMode('${dev.id}', 'HEAT')" 
+                  class="py-2 rounded-xl text-xs transition flex flex-col items-center gap-1 ${mode === 'HEAT' ? 'bg-amber-500/20 text-amber-400 border border-amber-500/40 font-semibold' : 'bg-slate-800/60 text-slate-400 hover:bg-slate-800'}">
+                  <i class="fa-solid fa-sun"></i>
+                  <span class="text-[9px]">Chaud</span>
+                </button>
+                <button onclick="setMode('${dev.id}', 'AUTO')" 
+                  class="py-2 rounded-xl text-xs transition flex flex-col items-center gap-1 ${mode === 'AUTO' || mode === 'AI' ? 'bg-purple-500/20 text-purple-400 border border-purple-500/40 font-semibold' : 'bg-slate-800/60 text-slate-400 hover:bg-slate-800'}">
+                  <i class="fa-solid fa-arrows-rotate"></i>
+                  <span class="text-[9px]">Auto</span>
+                </button>
+                <button onclick="setMode('${dev.id}', 'FAN')" 
+                  class="py-2 rounded-xl text-xs transition flex flex-col items-center gap-1 ${mode === 'FAN' ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/40 font-semibold' : 'bg-slate-800/60 text-slate-400 hover:bg-slate-800'}">
+                  <i class="fa-solid fa-fan"></i>
+                  <span class="text-[9px]">Ventil</span>
+                </button>
+                <button onclick="setMode('${dev.id}', 'DRY')" 
+                  class="py-2 rounded-xl text-xs transition flex flex-col items-center gap-1 ${mode === 'DRY' ? 'bg-blue-500/20 text-blue-400 border border-blue-500/40 font-semibold' : 'bg-slate-800/60 text-slate-400 hover:bg-slate-800'}">
+                  <i class="fa-solid fa-droplet"></i>
+                  <span class="text-[9px]">Dry</span>
+                </button>
+              </div>
+
+              <!-- Fan Speeds & Power badge -->
+              <div class="flex items-center justify-between text-xs pt-1">
+                <div class="flex items-center space-x-1 bg-slate-950 p-1 rounded-xl border border-slate-800">
+                  <span class="text-[10px] text-slate-400 px-1 font-medium">Ventilation :</span>
+                  <button onclick="setFan('${dev.id}', 'AUTO')" class="px-2 py-0.5 rounded-lg text-[10px] ${fan === 'AUTO' ? 'bg-rose-600 text-white font-bold' : 'text-slate-400 hover:text-white'}">Auto</button>
+                  <button onclick="setFan('${dev.id}', 'LOW')" class="px-2 py-0.5 rounded-lg text-[10px] ${fan === 'LOW' ? 'bg-rose-600 text-white font-bold' : 'text-slate-400 hover:text-white'}">1</button>
+                  <button onclick="setFan('${dev.id}', 'MID')" class="px-2 py-0.5 rounded-lg text-[10px] ${fan === 'MID' ? 'bg-rose-600 text-white font-bold' : 'text-slate-400 hover:text-white'}">2</button>
+                  <button onclick="setFan('${dev.id}', 'HIGH')" class="px-2 py-0.5 rounded-lg text-[10px] ${fan === 'HIGH' ? 'bg-rose-600 text-white font-bold' : 'text-slate-400 hover:text-white'}">3</button>
+                </div>
+
+                ${dev.power_watts !== null && dev.power_watts !== undefined ? `
+                  <div class="text-[11px] text-slate-400 font-mono">
+                    <i class="fa-solid fa-bolt text-amber-400 mr-1"></i>${dev.power_watts} W
+                  </div>
+                ` : ''}
+              </div>
+            </div>
+
+          </div>
+        `;
+      }).join('');
+    }
+
+    async function togglePower(id, power) {
+      try {
+        await fetch('/api/device/control', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({ device_id: id, power: power })
+        });
+        await loadDevices();
+      } catch (e) {
+        alert("Erreur commande: " + e);
+      }
+    }
+
+    async function adjustTemp(id, temp) {
+      if (temp < 16 || temp > 30) return;
+      try {
+        await fetch('/api/device/control', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({ device_id: id, temperature: temp })
+        });
+        await loadDevices();
+      } catch (e) {
+        alert("Erreur réglage température: " + e);
+      }
+    }
+
+    async function setMode(id, mode) {
+      try {
+        await fetch('/api/device/control', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({ device_id: id, mode: mode })
+        });
+        await loadDevices();
+      } catch (e) {
+        alert("Erreur mode: " + e);
+      }
+    }
+
+    async function setFan(id, fan) {
+      try {
+        await fetch('/api/device/control', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({ device_id: id, fan_speed: fan })
+        });
+        await loadDevices();
+      } catch (e) {
+        alert("Erreur ventilation: " + e);
+      }
+    }
+
+    async function turnAllOff() {
+      if (!confirm("Éteindre toutes les climatisations LG ?")) return;
+      try {
+        await fetch('/api/all-off', { method: 'POST' });
+        await loadDevices();
+      } catch (e) {
+        alert("Erreur: " + e);
+      }
+    }
+
+    function openLoginModal() {
+      document.getElementById('loginModal').classList.remove('hidden');
+    }
+
+    function closeLoginModal() {
+      document.getElementById('loginModal').classList.add('hidden');
+    }
+
+    async function submitCallback() {
+      const input = document.getElementById('callbackInput').value.trim();
+      if (!input) {
+        alert("Veuillez coller l'URL de redirection");
+        return;
+      }
+      const btn = document.getElementById('btnSubmitAuth');
+      btn.disabled = true;
+      btn.innerText = "Validation...";
+
+      try {
+        const res = await fetch('/api/auth/login-callback', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({ callback_url: input })
+        });
+        const data = await res.json();
+        if (data.success) {
+          alert("Connexion LG réussie ! Vos appareils vont se synchroniser.");
+          closeLoginModal();
+          await checkStatus();
+          await loadDevices();
+        } else {
+          alert("Erreur: " + (data.detail || "URL invalide"));
+        }
+      } catch (e) {
+        alert("Erreur réseau: " + e);
+      } finally {
+        btn.disabled = false;
+        btn.innerText = "Valider la connexion";
+      }
+    }
+
+    async function logout() {
+      if (!confirm("Voulez-vous déconnecter ce compte LG ?")) return;
+      await fetch('/api/auth/logout', { method: 'POST' });
+      closeLoginModal();
+      await checkStatus();
+      await loadDevices();
+    }
+
+    setInterval(loadDevices, 15000);
+    window.addEventListener('DOMContentLoaded', init);
+  </script>
+</body>
+</html>

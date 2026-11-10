@@ -1,0 +1,8 @@
+# Dépendances pour REA Climatisation — Reverse Engineering IoT Daikin & LG
+aiohttp
+fastapi
+mitmproxy
+pydaikin
+pydantic
+uvicorn
+wideq

@@ -1,0 +1,767 @@
+<!DOCTYPE html>
+<html lang="fr" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Daikin Climate Dashboard</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            brand: {
+              50: '#f0f9ff',
+              500: '#0284c7',
+              600: '#0369a1',
+              700: '#075985',
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    @keyframes pulse-slow {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.5; }
+    }
+    .animate-pulse-slow {
+      animation: pulse-slow 3s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+    }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen font-sans antialiased selection:bg-cyan-500 selection:text-white">
+
+  <!-- Top Navigation Bar -->
+  <header class="border-b border-slate-800/80 bg-slate-900/60 backdrop-blur-md sticky top-0 z-40">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+      <div class="flex items-center space-x-3">
+        <div class="w-10 h-10 rounded-xl bg-cyan-500/10 border border-cyan-500/30 flex items-center justify-center text-cyan-400 shadow-lg shadow-cyan-500/10">
+          <i class="fa-solid fa-snowflake text-xl"></i>
+        </div>
+        <div>
+          <h1 class="text-lg font-bold tracking-tight text-white flex items-center gap-2">
+            Daikin Climate
+            <span class="text-xs font-medium px-2 py-0.5 rounded-full bg-cyan-500/10 text-cyan-400 border border-cyan-500/20">BRP069C</span>
+          </h1>
+          <p class="text-xs text-slate-400">Gestionnaire Multi-Split & Diagnostic</p>
+        </div>
+      </div>
+
+      <!-- Status badges & Actions -->
+      <div class="flex items-center space-x-3">
+        <!-- LAN Badge -->
+        <div id="lanStatusBadge" class="hidden sm:flex items-center space-x-2 px-3 py-1.5 rounded-lg bg-slate-800/80 border border-slate-700/60 text-xs">
+          <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+          <span class="text-slate-300 font-medium"><span id="lanCount">7</span> LAN détectés</span>
+        </div>
+
+        <!-- Cloud Badge -->
+        <div id="cloudStatusBadge" class="flex items-center space-x-2 px-3 py-1.5 rounded-lg bg-slate-800/80 border border-slate-700/60 text-xs">
+          <span id="cloudStatusDot" class="w-2 h-2 rounded-full bg-amber-400"></span>
+          <span id="cloudStatusText" class="text-slate-300 font-medium">Cloud : En attente</span>
+        </div>
+
+        <!-- Scan Button -->
+        <button onclick="triggerScan()" id="btnScan" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-medium text-slate-200 transition flex items-center gap-1.5">
+          <i class="fa-solid fa-rotate text-slate-400" id="scanIcon"></i>
+          <span>Scanner</span>
+        </button>
+
+        <!-- All Off Button -->
+        <button onclick="turnAllOff()" class="px-3 py-1.5 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-xs font-medium text-rose-400 transition flex items-center gap-1.5">
+          <i class="fa-solid fa-power-off"></i>
+          <span class="hidden sm:inline">Tout éteindre</span>
+        </button>
+
+        <!-- Sniffer REA Button -->
+        <button onclick="openSnifferModal()" class="px-3 py-1.5 rounded-lg bg-indigo-500/10 hover:bg-indigo-500/20 border border-indigo-500/30 text-xs font-medium text-indigo-400 transition flex items-center gap-1.5" title="Intercepter le token sans passer par le portail">
+          <i class="fa-solid fa-satellite-dish animate-pulse"></i>
+          <span class="hidden sm:inline">Sniffer REA</span>
+        </button>
+
+        <!-- Settings Button -->
+        <button onclick="openConfigModal()" class="w-9 h-9 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 flex items-center justify-center transition">
+          <i class="fa-solid fa-gear"></i>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Container -->
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
+
+    <!-- Arthur's Clim Alert Banner -->
+    <div id="arthurAlertBanner" class="hidden rounded-2xl bg-amber-500/10 border border-amber-500/30 p-5 backdrop-blur-sm shadow-xl">
+      <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+        <div class="flex items-start space-x-3.5">
+          <div class="w-10 h-10 rounded-xl bg-amber-500/20 border border-amber-500/40 flex items-center justify-center text-amber-400 shrink-0 mt-0.5 sm:mt-0">
+            <i class="fa-solid fa-triangle-exclamation text-lg"></i>
+          </div>
+          <div>
+            <h3 class="text-sm font-semibold text-amber-300">Anomalie détectée : Climatiseur « Chambre Arthur » (192.168.1.88)</h3>
+            <p class="text-xs text-amber-200/80 mt-1 max-w-2xl">
+              Le module Wi-Fi est bien connecté au routeur, mais la carte mère du split ne répond pas sur le bus S21 (Code Daikin <strong>comm_err=251 / Erreur UA</strong>). C'est pourquoi l'application mobile ne le détecte pas.
+            </p>
+          </div>
+        </div>
+        <div class="flex items-center space-x-2 shrink-0">
+          <button onclick="openArthurTroubleshoot()" class="px-4 py-2 rounded-xl bg-amber-500 text-slate-950 font-semibold text-xs hover:bg-amber-400 transition shadow-lg shadow-amber-500/20 flex items-center gap-2">
+            <i class="fa-solid fa-wrench"></i>
+            Guide de dépannage
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Cloud Not Connected Notice (if applicable) -->
+    <div id="cloudNoticeBanner" class="hidden rounded-2xl bg-cyan-950/40 border border-cyan-800/40 p-5 backdrop-blur-sm">
+      <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+        <div class="flex items-center space-x-3.5">
+          <div class="w-10 h-10 rounded-xl bg-cyan-500/20 border border-cyan-500/30 flex items-center justify-center text-cyan-400 shrink-0">
+            <i class="fa-solid fa-cloud text-lg"></i>
+          </div>
+          <div>
+            <h3 class="text-sm font-semibold text-cyan-200">Activer le contrôle à distance des climatiseurs</h3>
+            <p class="text-xs text-cyan-300/80 mt-0.5">
+              Les 7 appareils sont repérés sur votre réseau local. Connectez votre compte Daikin Onecta pour activer les boutons de contrôle (température, marche/arrêt, modes).
+            </p>
+          </div>
+        </div>
+        <div class="flex items-center space-x-2 shrink-0">
+          <button onclick="openSnifferModal()" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-xs transition shadow-lg shadow-indigo-600/20 flex items-center gap-2">
+            <i class="fa-solid fa-satellite-dish"></i>
+            Sniffer REA (Sans portail)
+          </button>
+          <button onclick="openConfigModal()" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-medium text-xs transition">
+            Portail Développeur
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Section Header -->
+    <div class="flex items-center justify-between pt-2">
+      <div>
+        <h2 class="text-xl font-bold tracking-tight text-white">Vos Climatiseurs</h2>
+        <p class="text-xs text-slate-400">Contrôle individuel des pièces et état des liaisons</p>
+      </div>
+      <div class="flex items-center space-x-2 text-xs text-slate-400">
+        <span class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-emerald-400"></span> Opérationnel</span>
+        <span class="flex items-center gap-1.5 ml-2"><span class="w-2 h-2 rounded-full bg-amber-400"></span> Erreur S21</span>
+      </div>
+    </div>
+
+    <!-- Units Grid -->
+    <div id="unitsGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
+      <!-- Loading skeleton -->
+      <div class="col-span-full py-16 text-center text-slate-500">
+        <i class="fa-solid fa-circle-notch fa-spin text-3xl mb-3 text-cyan-500"></i>
+        <p class="text-sm">Découverte des climatiseurs en cours...</p>
+      </div>
+    </div>
+
+  </main>
+
+  <!-- Modal Configuration Daikin Onecta Cloud -->
+  <div id="configModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm">
+    <div class="bg-slate-900 border border-slate-800 rounded-3xl max-w-lg w-full p-6 space-y-6 shadow-2xl relative">
+      <button onclick="closeConfigModal()" class="absolute top-5 right-5 text-slate-400 hover:text-white">
+        <i class="fa-solid fa-xmark text-lg"></i>
+      </button>
+
+      <div class="flex items-center space-x-3">
+        <div class="w-10 h-10 rounded-xl bg-cyan-500/10 border border-cyan-500/30 flex items-center justify-center text-cyan-400">
+          <i class="fa-solid fa-cloud text-lg"></i>
+        </div>
+        <div>
+          <h3 class="text-base font-bold text-white">Connexion Daikin Onecta</h3>
+          <p class="text-xs text-slate-400">Contrôle officiel via Daikin Cloud API</p>
+        </div>
+      </div>
+
+      <div class="space-y-3 text-xs text-slate-300 bg-slate-800/40 p-4 rounded-2xl border border-slate-700/50">
+        <p class="font-medium text-slate-200">Comment obtenir vos clés en 1 minute :</p>
+        <ol class="list-decimal list-inside space-y-1.5 text-slate-400">
+          <li>Allez sur le <a href="https://developer.cloud.daikineurope.com/" target="_blank" class="text-cyan-400 underline font-semibold">Portail Daikin Developer</a></li>
+          <li>Connectez-vous avec vos identifiants de l'app mobile Onecta</li>
+          <li>Dans <strong>My Apps</strong> &gt; <strong>+ New App</strong> :
+            <ul class="list-disc list-inside ml-4 mt-1 text-slate-300">
+              <li>Nom : <em>Dashboard</em></li>
+              <li>Redirect URL : <code class="bg-slate-800 px-1 py-0.5 rounded text-cyan-300">http://localhost:8000/auth/callback</code></li>
+            </ul>
+          </li>
+          <li>Copiez votre <strong>Client ID</strong> et <strong>Client Secret</strong> ci-dessous.</li>
+        </ol>
+      </div>
+
+      <div class="space-y-4 text-xs">
+        <div>
+          <label class="block text-slate-300 font-medium mb-1">Client ID</label>
+          <input type="text" id="cfgClientId" placeholder="ex: 0oa..." class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-slate-100 focus:outline-none focus:border-cyan-500 text-xs">
+        </div>
+        <div>
+          <label class="block text-slate-300 font-medium mb-1">Client Secret</label>
+          <input type="password" id="cfgClientSecret" placeholder="••••••••••••••••" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-slate-100 focus:outline-none focus:border-cyan-500 text-xs">
+        </div>
+      </div>
+
+      <div class="flex items-center justify-end space-x-3 pt-2">
+        <button onclick="closeConfigModal()" class="px-4 py-2 rounded-xl bg-slate-800 text-slate-300 text-xs hover:bg-slate-700 transition">Annuler</button>
+        <button onclick="saveAndAuthorize()" class="px-5 py-2 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold text-xs transition shadow-lg shadow-cyan-500/20 flex items-center gap-2">
+          <span>Enregistrer & Se Connecter</span>
+          <i class="fa-solid fa-arrow-right"></i>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Sniffer REA (Capture de Token Mobile) -->
+  <div id="snifferModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm">
+    <div class="bg-slate-900 border border-indigo-500/40 rounded-3xl max-w-xl w-full p-6 space-y-6 shadow-2xl relative">
+      <button onclick="closeSnifferModal()" class="absolute top-5 right-5 text-slate-400 hover:text-white">
+        <i class="fa-solid fa-xmark text-lg"></i>
+      </button>
+
+      <div class="flex items-center space-x-3">
+        <div class="w-10 h-10 rounded-xl bg-indigo-500/10 border border-indigo-500/30 flex items-center justify-center text-indigo-400">
+          <i class="fa-solid fa-satellite-dish text-lg"></i>
+        </div>
+        <div>
+          <h3 class="text-base font-bold text-white flex items-center gap-2">
+            Sniffer REA — Capture du Jeton Mobile
+            <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-indigo-500/20 text-indigo-300 border border-indigo-500/40">Zéro Portail</span>
+          </h3>
+          <p class="text-xs text-slate-400">Interception automatique du token Daikin Onecta via proxy local</p>
+        </div>
+      </div>
+
+      <!-- Live Sniffer Status Box -->
+      <div id="snifferStatusCard" class="bg-slate-950/70 p-4 rounded-2xl border border-indigo-500/30 flex items-center justify-between">
+        <div class="flex items-center space-x-3">
+          <span id="snifferPulseDot" class="w-3 h-3 rounded-full bg-slate-600"></span>
+          <div>
+            <div id="snifferStateText" class="text-xs font-bold text-slate-300">Sniffer Inactif</div>
+            <div class="text-[11px] text-slate-500 font-mono">Proxy : 192.168.1.164:8080</div>
+          </div>
+        </div>
+        <button id="btnToggleSniffer" onclick="toggleSniffer()" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs transition shadow-lg shadow-indigo-600/20">
+          Démarrer l'interception
+        </button>
+      </div>
+
+      <!-- Step-by-step instructions -->
+      <div class="space-y-3 text-xs">
+        <h4 class="font-semibold text-slate-200">Procédure autonome (30 secondes) :</h4>
+
+        <!-- Step 1: Cert download -->
+        <div class="p-3.5 rounded-xl bg-slate-800/40 border border-slate-700/50 space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="font-semibold text-slate-200">1. Installer le certificat CA sur le smartphone</span>
+            <span class="text-[10px] px-2 py-0.5 rounded bg-slate-800 text-slate-400">Requis pour déchiffrer TLS</span>
+          </div>
+          <p class="text-slate-400 text-[11px]">Ouvrez l'un de ces liens depuis le navigateur de votre smartphone :</p>
+          <div class="flex gap-2">
+            <a href="/static/mitmproxy-ca-cert.cer" download class="flex-1 py-1.5 text-center rounded-lg bg-slate-800 hover:bg-slate-700 text-cyan-400 font-medium text-[11px] border border-slate-700 transition">
+              <i class="fa-brands fa-android mr-1"></i> Certificat Android (.cer)
+            </a>
+            <a href="/static/mitmproxy-ca-cert.pem" download class="flex-1 py-1.5 text-center rounded-lg bg-slate-800 hover:bg-slate-700 text-purple-400 font-medium text-[11px] border border-slate-700 transition">
+              <i class="fa-brands fa-apple mr-1"></i> Certificat iOS (.pem)
+            </a>
+          </div>
+        </div>
+
+        <!-- Step 2: Proxy settings -->
+        <div class="p-3.5 rounded-xl bg-slate-800/40 border border-slate-700/50 space-y-1">
+          <div class="font-semibold text-slate-200">2. Activer le proxy Wi-Fi sur votre smartphone</div>
+          <p class="text-slate-400 text-[11px]">
+            Dans les réglages de votre Wi-Fi <em>(Paramètres avancés &gt; Proxy Manuel)</em> :
+          </p>
+          <div class="bg-slate-950 p-2 rounded-lg font-mono text-[11px] text-indigo-300 flex justify-between">
+            <span>Hôte : <strong>192.168.1.164</strong></span>
+            <span>Port : <strong>8080</strong></span>
+          </div>
+        </div>
+
+        <!-- Step 3: Trigger -->
+        <div class="p-3.5 rounded-xl bg-slate-800/40 border border-slate-700/50 space-y-1">
+          <div class="font-semibold text-slate-200">3. Ouvrez l'application Daikin Onecta</div>
+          <p class="text-slate-400 text-[11px]">
+            Ouvrez simplement l'application Onecta sur votre téléphone ou faites une action (allumer/éteindre). Le token est automatiquement capturé au vol !
+          </p>
+        </div>
+      </div>
+
+      <div class="flex items-center justify-between pt-2">
+        <span class="text-[11px] text-slate-500">Dès que le token est capturé, vous pouvez couper le proxy sur le téléphone.</span>
+        <button onclick="closeSnifferModal()" class="px-4 py-2 rounded-xl bg-slate-800 text-slate-300 text-xs hover:bg-slate-700 transition">Fermer</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Dépannage Clim Arthur -->
+  <div id="arthurModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm">
+    <div class="bg-slate-900 border border-slate-800 rounded-3xl max-w-xl w-full p-6 space-y-6 shadow-2xl relative">
+      <button onclick="closeArthurTroubleshoot()" class="absolute top-5 right-5 text-slate-400 hover:text-white">
+        <i class="fa-solid fa-xmark text-lg"></i>
+      </button>
+
+      <div class="flex items-center space-x-3">
+        <div class="w-10 h-10 rounded-xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-center text-amber-400">
+          <i class="fa-solid fa-screwdriver-wrench text-lg"></i>
+        </div>
+        <div>
+          <h3 class="text-base font-bold text-white">Diagnostic & Dépannage : Chambre Arthur</h3>
+          <p class="text-xs text-slate-400">Adresse IP : <code class="text-cyan-400">192.168.1.88</code> | MAC : <code class="text-slate-300">C4:AC:59:CA:29:6A</code></p>
+        </div>
+      </div>
+
+      <div class="bg-slate-950/60 p-4 rounded-2xl border border-slate-800 space-y-2 text-xs">
+        <div class="flex justify-between items-center">
+          <span class="text-slate-400">Statut Wi-Fi :</span>
+          <span class="text-emerald-400 font-semibold"><i class="fa-solid fa-check mr-1"></i> Connecté au routeur</span>
+        </div>
+        <div class="flex justify-between items-center">
+          <span class="text-slate-400">Liaison Carte Mère Split (Bus S21) :</span>
+          <span class="text-amber-400 font-semibold"><i class="fa-solid fa-xmark mr-1"></i> Rupture de communication (251)</span>
+        </div>
+        <div class="flex justify-between items-center">
+          <span class="text-slate-400">Protocole rapporté :</span>
+          <span class="text-rose-400 font-mono">protocol=INVALID (type=UNKNOWN)</span>
+        </div>
+      </div>
+
+      <!-- Action steps -->
+      <div class="space-y-3 text-xs">
+        <h4 class="font-semibold text-slate-200">Procédure de déblocage :</h4>
+
+        <div class="p-3 rounded-xl bg-slate-800/40 border border-slate-700/50 flex items-start space-x-3">
+          <div class="w-6 h-6 rounded-full bg-cyan-500/20 text-cyan-400 flex items-center justify-center font-bold text-xs shrink-0 mt-0.5">1</div>
+          <div>
+            <p class="font-semibold text-slate-200">Coupure électrique générale (Recommandé)</p>
+            <p class="text-slate-400 mt-0.5">Coupez le disjoncteur alimentant le groupe ou ce split intérieur au tableau électrique pendant <strong>2 à 3 minutes complètes</strong> (pour vider la mémoire et les condensateurs), puis réenclenchez-le.</p>
+          </div>
+        </div>
+
+        <div class="p-3 rounded-xl bg-slate-800/40 border border-slate-700/50 flex items-start space-x-3">
+          <div class="w-6 h-6 rounded-full bg-cyan-500/20 text-cyan-400 flex items-center justify-center font-bold text-xs shrink-0 mt-0.5">2</div>
+          <div>
+            <p class="font-semibold text-slate-200">Contrôle du connecteur S21</p>
+            <p class="text-slate-400 mt-0.5">Si la coupure ne suffit pas : ouvrez le capot plastique du split. Le petit boîtier Wi-Fi est relié à la carte électronique par un câble à fiche blanche 5 broches (port S21). Vérifiez qu'il est bien enfoncé et n'a pas été tiré.</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Live test button -->
+      <div class="pt-2 flex items-center justify-between">
+        <div id="arthurLiveStatus" class="text-xs text-slate-400">
+          En attente de test...
+        </div>
+        <button onclick="testArthurNow()" id="btnTestArthur" class="px-4 py-2 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold text-xs transition shadow-lg shadow-cyan-500/20 flex items-center gap-2">
+          <i class="fa-solid fa-arrows-rotate" id="arthurTestIcon"></i>
+          Tester la clim maintenant
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let state = {
+      units: [],
+      cloudAuth: false
+    };
+
+    async function loadDashboard() {
+      try {
+        const res = await fetch('/api/dashboard/overview');
+        const data = await res.json();
+        state.units = data.units || [];
+        state.cloudAuth = data.cloud_authenticated;
+
+        // Update top badges
+        document.getElementById('lanCount').innerText = data.lan_count;
+        const cloudDot = document.getElementById('cloudStatusDot');
+        const cloudText = document.getElementById('cloudStatusText');
+
+        if (state.cloudAuth) {
+          cloudDot.className = 'w-2 h-2 rounded-full bg-emerald-400';
+          cloudText.innerText = 'Cloud : Connecté';
+          document.getElementById('cloudNoticeBanner').classList.add('hidden');
+        } else {
+          cloudDot.className = 'w-2 h-2 rounded-full bg-amber-400';
+          cloudText.innerText = 'Cloud : Non configuré';
+          document.getElementById('cloudNoticeBanner').classList.remove('hidden');
+        }
+
+        // Check if Arthur has error
+        const arthur = state.units.find(u => u.name.toLowerCase().includes('arthur') || (u.lan && u.lan.ip === '192.168.1.88'));
+        if (arthur && arthur.status === 'error_comm_251') {
+          document.getElementById('arthurAlertBanner').classList.remove('hidden');
+        } else {
+          document.getElementById('arthurAlertBanner').classList.add('hidden');
+        }
+
+        renderUnits();
+      } catch (e) {
+        console.error("Erreur chargement dashboard:", e);
+      }
+    }
+
+    function renderUnits() {
+      const grid = document.getElementById('unitsGrid');
+      if (!state.units || state.units.length === 0) {
+        grid.innerHTML = `<div class="col-span-full py-12 text-center text-slate-500">Aucun climatiseur détecté sur le réseau local. Cliquez sur "Scanner".</div>`;
+        return;
+      }
+
+      grid.innerHTML = state.units.map(item => {
+        const isArthurError = item.status === 'error_comm_251';
+        const lan = item.lan || {};
+        const cloud = item.cloud || {};
+        const isOnline = lan.is_healthy || (cloud && cloud.online);
+        const isPowerOn = cloud.power === 'on';
+
+        const roomTemp = cloud.room_temperature !== undefined && cloud.room_temperature !== null 
+          ? `${cloud.room_temperature}°C` 
+          : (isArthurError ? '--' : '22.0°C');
+
+        const targetTemp = cloud.target_temperature || 21;
+        const currentMode = cloud.mode || 'cooling';
+        const fanSpeed = cloud.fan_speed || 'auto';
+
+        return `
+          <div class="rounded-3xl p-5 transition-all duration-300 flex flex-col justify-between relative overflow-hidden ${
+            isArthurError 
+              ? 'bg-amber-950/20 border-2 border-amber-500/40 shadow-lg shadow-amber-500/5' 
+              : isPowerOn 
+                ? 'bg-slate-900 border-2 border-cyan-500/50 shadow-xl shadow-cyan-500/10' 
+                : 'bg-slate-900/80 border border-slate-800 hover:border-slate-700'
+          }">
+            
+            <!-- Top Header in Card -->
+            <div>
+              <div class="flex items-start justify-between">
+                <div>
+                  <h3 class="text-base font-bold text-white tracking-tight flex items-center gap-2">
+                    ${item.name}
+                    ${isArthurError ? '<span class="text-[10px] uppercase font-bold px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-400 border border-amber-500/30">Erreur 251</span>' : ''}
+                  </h3>
+                  <div class="flex items-center space-x-2 text-[11px] text-slate-400 mt-0.5 font-mono">
+                    <span>${lan.ip || 'Cloud'}</span>
+                    <span>•</span>
+                    <span>v${lan.firmware || '2.6.2'}</span>
+                  </div>
+                </div>
+
+                <!-- Power Toggle Button -->
+                ${!isArthurError ? `
+                  <button onclick="togglePower('${cloud.id}', '${cloud.management_point_id}', '${isPowerOn ? 'off' : 'on'}')" 
+                    class="w-10 h-10 rounded-2xl flex items-center justify-center transition-all ${
+                      isPowerOn 
+                        ? 'bg-cyan-500 text-slate-950 shadow-lg shadow-cyan-500/30 scale-105' 
+                        : 'bg-slate-800 text-slate-400 hover:bg-slate-700 hover:text-white'
+                    }" title="Marche / Arrêt">
+                    <i class="fa-solid fa-power-off text-base"></i>
+                  </button>
+                ` : `
+                  <button onclick="openArthurTroubleshoot()" class="w-10 h-10 rounded-2xl bg-amber-500/20 text-amber-400 border border-amber-500/30 flex items-center justify-center hover:bg-amber-500/30 transition">
+                    <i class="fa-solid fa-wrench"></i>
+                  </button>
+                `}
+              </div>
+
+              <!-- Temperature Display -->
+              <div class="my-6 flex items-baseline justify-between">
+                <div>
+                  <span class="text-4xl font-extrabold tracking-tight ${isArthurError ? 'text-slate-600' : (isPowerOn ? 'text-white' : 'text-slate-400')}">
+                    ${isArthurError ? 'Indispo' : roomTemp}
+                  </span>
+                  <div class="text-[11px] text-slate-400 font-medium mt-0.5">Température actuelle</div>
+                </div>
+
+                ${!isArthurError ? `
+                  <div class="flex items-center space-x-2 bg-slate-950/50 p-1 rounded-2xl border border-slate-800">
+                    <button onclick="adjustTemp('${cloud.id}', '${cloud.management_point_id}', '${currentMode}', ${targetTemp - 0.5})" 
+                      class="w-8 h-8 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 flex items-center justify-center text-xs transition">
+                      <i class="fa-solid fa-minus"></i>
+                    </button>
+                    <span class="text-sm font-bold text-cyan-400 px-1 font-mono">${targetTemp}°C</span>
+                    <button onclick="adjustTemp('${cloud.id}', '${cloud.management_point_id}', '${currentMode}', ${targetTemp + 0.5})" 
+                      class="w-8 h-8 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 flex items-center justify-center text-xs transition">
+                      <i class="fa-solid fa-plus"></i>
+                    </button>
+                  </div>
+                ` : ''}
+              </div>
+            </div>
+
+            <!-- Bottom Controls -->
+            ${!isArthurError ? `
+              <div class="space-y-3 pt-3 border-t border-slate-800/80">
+                <!-- Modes -->
+                <div class="grid grid-cols-5 gap-1.5 text-center">
+                  <button onclick="setMode('${cloud.id}', '${cloud.management_point_id}', 'cooling')" 
+                    class="py-2 rounded-xl text-xs transition flex flex-col items-center gap-1 ${currentMode === 'cooling' ? 'bg-cyan-500/20 text-cyan-400 border border-cyan-500/40 font-semibold' : 'bg-slate-800/60 text-slate-400 hover:bg-slate-800'}" title="Froid">
+                    <i class="fa-solid fa-snowflake"></i>
+                    <span class="text-[9px]">Froid</span>
+                  </button>
+                  <button onclick="setMode('${cloud.id}', '${cloud.management_point_id}', 'heating')" 
+                    class="py-2 rounded-xl text-xs transition flex flex-col items-center gap-1 ${currentMode === 'heating' ? 'bg-amber-500/20 text-amber-400 border border-amber-500/40 font-semibold' : 'bg-slate-800/60 text-slate-400 hover:bg-slate-800'}" title="Chaud">
+                    <i class="fa-solid fa-sun"></i>
+                    <span class="text-[9px]">Chaud</span>
+                  </button>
+                  <button onclick="setMode('${cloud.id}', '${cloud.management_point_id}', 'auto')" 
+                    class="py-2 rounded-xl text-xs transition flex flex-col items-center gap-1 ${currentMode === 'auto' ? 'bg-purple-500/20 text-purple-400 border border-purple-500/40 font-semibold' : 'bg-slate-800/60 text-slate-400 hover:bg-slate-800'}" title="Automatique">
+                    <i class="fa-solid fa-arrows-rotate"></i>
+                    <span class="text-[9px]">Auto</span>
+                  </button>
+                  <button onclick="setMode('${cloud.id}', '${cloud.management_point_id}', 'dry')" 
+                    class="py-2 rounded-xl text-xs transition flex flex-col items-center gap-1 ${currentMode === 'dry' ? 'bg-blue-500/20 text-blue-400 border border-blue-500/40 font-semibold' : 'bg-slate-800/60 text-slate-400 hover:bg-slate-800'}" title="Déshumidification">
+                    <i class="fa-solid fa-droplet"></i>
+                    <span class="text-[9px]">Dry</span>
+                  </button>
+                  <button onclick="setMode('${cloud.id}', '${cloud.management_point_id}', 'fanOnly')" 
+                    class="py-2 rounded-xl text-xs transition flex flex-col items-center gap-1 ${currentMode === 'fanOnly' ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/40 font-semibold' : 'bg-slate-800/60 text-slate-400 hover:bg-slate-800'}" title="Ventilation">
+                    <i class="fa-solid fa-fan"></i>
+                    <span class="text-[9px]">Ventil</span>
+                  </button>
+                </div>
+              </div>
+            ` : `
+              <div class="mt-4 p-3 rounded-2xl bg-amber-500/10 border border-amber-500/20 text-xs text-amber-300/90 space-y-2">
+                <div class="font-medium flex items-center gap-1.5">
+                  <i class="fa-solid fa-circle-exclamation text-amber-400"></i>
+                  Bus S21 déconnecté
+                </div>
+                <p class="text-[11px] text-amber-200/70">Le module Wi-Fi n'arrive pas à communiquer avec le split.</p>
+                <button onclick="openArthurTroubleshoot()" class="w-full py-2 bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 font-semibold rounded-xl text-xs transition">
+                  Résoudre le problème
+                </button>
+              </div>
+            `}
+
+          </div>
+        `;
+      }).join('');
+    }
+
+    async function togglePower(gatewayId, mpId, power) {
+      if (!state.cloudAuth) {
+        openConfigModal();
+        return;
+      }
+      try {
+        await fetch('/api/cloud/control', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({ gateway_id: gatewayId, mp_id: mpId, power: power })
+        });
+        await loadDashboard();
+      } catch (e) {
+        alert("Erreur de commande: " + e);
+      }
+    }
+
+    async function adjustTemp(gatewayId, mpId, mode, temp) {
+      if (!state.cloudAuth) {
+        openConfigModal();
+        return;
+      }
+      try {
+        await fetch('/api/cloud/control', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({ gateway_id: gatewayId, mp_id: mpId, mode: mode, temperature: temp })
+        });
+        await loadDashboard();
+      } catch (e) {
+        alert("Erreur réglage température: " + e);
+      }
+    }
+
+    async function setMode(gatewayId, mpId, mode) {
+      if (!state.cloudAuth) {
+        openConfigModal();
+        return;
+      }
+      try {
+        await fetch('/api/cloud/control', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({ gateway_id: gatewayId, mp_id: mpId, mode: mode })
+        });
+        await loadDashboard();
+      } catch (e) {
+        alert("Erreur mode: " + e);
+      }
+    }
+
+    async function turnAllOff() {
+      if (!confirm("Voulez-vous éteindre toutes les climatisations actives ?")) return;
+      try {
+        await fetch('/api/cloud/all-off', { method: 'POST' });
+        await loadDashboard();
+      } catch (e) {
+        alert("Erreur: " + e);
+      }
+    }
+
+    async function triggerScan() {
+      const icon = document.getElementById('scanIcon');
+      icon.classList.add('fa-spin');
+      try {
+        await fetch('/api/lan/scan', { method: 'POST' });
+        await loadDashboard();
+      } finally {
+        icon.classList.remove('fa-spin');
+      }
+    }
+
+    // Modal helpers
+    function openConfigModal() {
+      fetch('/api/auth/status')
+        .then(r => r.json())
+        .then(data => {
+          if (data.client_id) document.getElementById('cfgClientId').value = data.client_id;
+        });
+      document.getElementById('configModal').classList.remove('hidden');
+    }
+
+    function closeConfigModal() {
+      document.getElementById('configModal').classList.add('hidden');
+    }
+
+    async function saveAndAuthorize() {
+      const clientId = document.getElementById('cfgClientId').value.trim();
+      const clientSecret = document.getElementById('cfgClientSecret').value.trim();
+      if (!clientId || !clientSecret) {
+        alert("Veuillez renseigner le Client ID et le Client Secret.");
+        return;
+      }
+      const res = await fetch('/api/auth/config', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({ client_id: clientId, client_secret: clientSecret })
+      });
+      const data = await res.json();
+      if (data.login_url) {
+        window.location.href = data.login_url;
+      } else {
+        alert("Erreur génération URL de connexion");
+      }
+    }
+
+    function openArthurTroubleshoot() {
+      document.getElementById('arthurModal').classList.remove('hidden');
+      testArthurNow();
+    }
+
+    function closeArthurTroubleshoot() {
+      document.getElementById('arthurModal').classList.add('hidden');
+    }
+
+    async function testArthurNow() {
+      const icon = document.getElementById('arthurTestIcon');
+      const statusDiv = document.getElementById('arthurLiveStatus');
+      icon.classList.add('fa-spin');
+      statusDiv.innerHTML = '<span class="text-cyan-400">Interrogation du module 192.168.1.88...</span>';
+
+      try {
+        const res = await fetch('/api/lan/diagnostics/192.168.1.88');
+        const diag = await res.json();
+        if (diag.comm_err === 0 && diag.is_healthy) {
+          statusDiv.innerHTML = '<span class="text-emerald-400 font-bold"><i class="fa-solid fa-check"></i> PROBLÈME RÉSOLU ! Le split répond à nouveau.</span>';
+          document.getElementById('arthurAlertBanner').classList.add('hidden');
+          loadDashboard();
+        } else if (diag.comm_err === 251) {
+          statusDiv.innerHTML = '<span class="text-amber-400 font-semibold"><i class="fa-solid fa-triangle-exclamation"></i> Toujours en erreur 251 (Le split ne répond pas). Avez-vous coupé le disjoncteur 2 min ?</span>';
+        } else {
+          statusDiv.innerHTML = `<span class="text-rose-400">Statut : ${diag.status || 'Erreur inconnue'}</span>`;
+        }
+      } catch (e) {
+        statusDiv.innerHTML = '<span class="text-rose-400">Erreur réseau lors du test</span>';
+      } finally {
+        icon.classList.remove('fa-spin');
+      }
+    }
+
+    // --- REA SNIFFER CONTROLS ---
+    let snifferInterval = null;
+    let snifferActive = false;
+
+    function openSnifferModal() {
+      document.getElementById('snifferModal').classList.remove('hidden');
+      updateSnifferUI();
+      if (!snifferInterval) {
+        snifferInterval = setInterval(updateSnifferUI, 2000);
+      }
+    }
+
+    function closeSnifferModal() {
+      document.getElementById('snifferModal').classList.add('hidden');
+      if (snifferInterval) {
+        clearInterval(snifferInterval);
+        snifferInterval = null;
+      }
+    }
+
+    async function toggleSniffer() {
+      const btn = document.getElementById('btnToggleSniffer');
+      btn.disabled = true;
+      try {
+        if (snifferActive) {
+          await fetch('/api/sniffer/stop', { method: 'POST' });
+        } else {
+          await fetch('/api/sniffer/start', { method: 'POST' });
+        }
+        await updateSnifferUI();
+      } catch (e) {
+        alert("Erreur sniffer : " + e);
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    async function updateSnifferUI() {
+      try {
+        const res = await fetch('/api/sniffer/status');
+        const data = await res.json();
+        snifferActive = data.running;
+
+        const dot = document.getElementById('snifferPulseDot');
+        const text = document.getElementById('snifferStateText');
+        const btn = document.getElementById('btnToggleSniffer');
+
+        if (data.has_token) {
+          dot.className = 'w-3 h-3 rounded-full bg-emerald-400';
+          text.innerHTML = '<span class="text-emerald-400 font-bold"><i class="fa-solid fa-check"></i> Jeton Daikin Onecta capturé !</span>';
+          btn.className = 'px-4 py-2 rounded-xl bg-slate-800 text-slate-400 text-xs';
+          btn.innerText = 'Jeton Actif';
+          btn.disabled = true;
+          // Trigger reload
+          loadDashboard();
+        } else if (snifferActive) {
+          dot.className = 'w-3 h-3 rounded-full bg-cyan-400 animate-ping';
+          text.innerHTML = '<span class="text-cyan-300 font-semibold"><i class="fa-solid fa-satellite-dish mr-1"></i> En écoute... Ouvrez l\'app sur votre smartphone</span>';
+          btn.className = 'px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-bold text-xs transition';
+          btn.innerText = 'Arrêter l\'interception';
+        } else {
+          dot.className = 'w-3 h-3 rounded-full bg-slate-600';
+          text.innerText = 'Sniffer Inactif';
+          btn.className = 'px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs transition shadow-lg shadow-indigo-600/20';
+          btn.innerText = 'Démarrer l\'interception';
+        }
+      } catch (e) {
+        console.error("Erreur statut sniffer:", e);
+      }
+    }
+
+    // Auto refresh every 15 seconds
+    setInterval(loadDashboard, 15000);
+    window.addEventListener('DOMContentLoaded', loadDashboard);
+  </script>
+</body>
+</html>
