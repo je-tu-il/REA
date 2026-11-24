@@ -24,11 +24,21 @@
       }
     }
   </script>
+<style>
+.climate-header > div { gap: .625rem; }
+.climate-header h1 { font-size: clamp(1.2rem, 3.5vw, 1.65rem); letter-spacing: -.035em; }
+.climate-page :where(a, button, input, select):focus-visible { outline: 2px solid #99dacf; outline-offset: 3px; }
+.climate-page input { min-height: 44px; }
+@media (max-width: 600px) {
+  .climate-header > div, .climate-header > div > div { flex-wrap: wrap; }
+  .climate-page button { min-height: 40px; }
+}
+</style>
 </head>
-<body class="bg-slate-950 text-slate-100 min-h-screen font-sans antialiased selection:bg-rose-500 selection:text-white">
+<body class="climate-page bg-slate-950 text-slate-100 min-h-screen font-sans antialiased selection:bg-rose-500 selection:text-white">
 
   <!-- Header -->
-  <header class="border-b border-slate-800/80 bg-slate-900/60 backdrop-blur-md sticky top-0 z-40">
+  <header class="climate-header border-b border-slate-800/80 bg-slate-900/60 backdrop-blur-md sticky top-0 z-40">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
       <div class="flex items-center space-x-3">
         <div class="w-10 h-10 rounded-xl bg-rose-500/10 border border-rose-500/30 flex items-center justify-center text-rose-400 shadow-lg shadow-rose-500/10">
@@ -148,7 +158,7 @@
         </div>
 
         <div>
-          <label class="block text-slate-300 font-medium mb-1">URL de redirection (ou jeton)</label>
+          <label class="block text-slate-300 font-medium mb-1" for="callbackInput">URL de redirection (ou jeton)</label>
           <input type="text" id="callbackInput" placeholder="https://fr.lgeapi.com/...?access_token=..." class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-slate-100 focus:outline-none focus:border-rose-500 text-xs font-mono">
         </div>
       </div>
